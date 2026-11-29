@@ -121,10 +121,10 @@ export function fromAbc(source: string): Score {
 function gcd(a: number, b: number): number {
   return b ? gcd(b, a % b) : a;
 }
-function length(ticks: number): string {
-  const divisor = gcd(ticks, PPQ / 2);
+function length(ticks: number, unit: number): string {
+  const divisor = gcd(ticks, unit);
   const n = ticks / divisor,
-    d = PPQ / 2 / divisor;
+    d = unit / divisor;
   return d === 1 ? (n === 1 ? '' : String(n)) : `${n === 1 ? '' : n}/${d}`;
 }
 function abcPitch(pitch: number): string {
@@ -142,7 +142,9 @@ const durations = Array.from({ length: 11 }, (_, i) => 1536 / 2 ** i)
   .sort((a, b) => b - a);
 
 /** Partition overlaps into ABC voices; group identical onsets and lengths as chords. */
-export function toAbc(input: Score): string {
+export function toAbc(input: Score, unit = PPQ / 2): string {
+  if (!Number.isInteger(unit) || unit < 1 || unit > PPQ * 4)
+    throw new Error('ABC note unit must be between one tick and a whole note.');
   const score = validateScore(input);
   const bar = barTicks(score.meter);
   const groups = new Map<string, Note[]>();
@@ -166,7 +168,8 @@ export function toAbc(input: Score): string {
   }
   if (voices.length > 128) throw new Error('This score needs more than 128 overlapping voices.');
   if (!voices.length) voices.push([]);
-  const header = `X:1\nT:${score.title || 'Untitled melody'}\nM:${score.meter}\nL:1/8\nQ:1/4=${score.bpm}\nK:C`;
+  const unitDivisor = gcd(unit, PPQ * 4);
+  const header = `X:1\nT:${score.title || 'Untitled melody'}\nM:${score.meter}\nL:${unit / unitDivisor}/${(PPQ * 4) / unitDivisor}\nQ:1/4=${score.bpm}\nK:C`;
   const bodies = voices.map((voice, index) => {
     const tokens: string[] = [];
     let cursor = 0;
@@ -182,7 +185,7 @@ export function toAbc(input: Score): string {
             : pitches.length
               ? abcPitch(pitches[0])
               : 'z';
-        tokens.push(pitch + length(chunk) + (pitches.length && left > chunk ? '-' : ''));
+        tokens.push(pitch + length(chunk, unit) + (pitches.length && left > chunk ? '-' : ''));
         cursor += chunk;
         left -= chunk;
         if (cursor % bar === 0) tokens.push('|');

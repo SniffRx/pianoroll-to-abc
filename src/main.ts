@@ -46,7 +46,7 @@ $('#app').innerHTML = `
       <p><strong>Select:</strong> drag a rectangle around notes, or Shift-click to add or remove notes. Drag any selected note to move the group. Click an empty cell or drag the bar ruler to place the playback cursor. Pause keeps its position; Stop returns it to the beginning.</p>
       <p><strong>Pencil:</strong> drag on an empty cell to draw. The last drawn length is remembered for the next click. Drag a note to move it; drag its right edge to resize. Double-click a note to delete it. With Pencil selected, hold the right mouse button and sweep across notes to erase them. Touch: select notes, then use Delete Notes.</p>
       <p><strong>Keyboard:</strong> focus the roll. Arrow keys move the cursor or selected note; Shift + left/right changes note length. Enter adds a note. Delete removes it. Space plays or pauses. Ctrl/Cmd + A selects all notes. Ctrl/Cmd + Z undoes; Ctrl/Cmd + Shift + Z redoes. Escape clears selection.</p>
-      <p><strong>ABC:</strong> changes apply after a short pause. Invalid text keeps your last playable melody. Editing the roll rewrites notation in C with explicit accidentals; pitches are preserved. Repeats unfold. MIDI imports snap to 1/16. Constant tempo and meter; up to 4,096 notes.</p>
+      <p><strong>ABC:</strong> changes apply after a short pause. Invalid text keeps your last playable melody. Editing the roll rewrites notation in C with explicit accidentals; pitches are preserved. Repeats unfold. Snap also sets the ABC default note length (L:), without changing existing note timing. MIDI imports snap to 1/16. Constant tempo and meter; up to 4,096 notes.</p>
     </aside>
     <section class="workspace" aria-label="Music editor">
       <section class="roll-panel" aria-labelledby="roll-heading">
@@ -76,7 +76,12 @@ $('#app').innerHTML = `
     <div id="toast" role="status" class="toast" hidden></div>
   </main>`;
 
-type Snapshot = { score: Score; abc: string };
+type Snapshot = { score: Score; abc: string; snap: number };
+function snapForSource(source: string, fallback: number) {
+  const unit = /^L:\s*(\d+)\s*\/\s*(\d+)/m.exec(source);
+  const ticks = unit ? (PPQ * 4 * Number(unit[1])) / Number(unit[2]) : fallback;
+  return [96, 48, 24, 12, 32].includes(ticks) ? ticks : fallback;
+}
 const STORAGE_KEY = 'pianoroll-to-abc:v1';
 let initial = EXAMPLE;
 let storageWarning = '';
@@ -89,12 +94,12 @@ try {
 } catch {
   storageWarning = 'Saved melody could not be restored. Storage may be unavailable.';
 }
-let state: Snapshot = { score: fromAbc(initial), abc: initial };
+let state: Snapshot = { score: fromAbc(initial), abc: initial, snap: snapForSource(initial, 24) };
 let past: Snapshot[] = [],
   future: Snapshot[] = [];
 let selected = new Set<string>();
 let tool: 'draw' | 'select' = 'draw';
-let snap = 24,
+let snap = state.snap,
   beatWidth = 56,
   lowPitch = 48,
   highPitch = 84;
@@ -236,12 +241,13 @@ function editable(): boolean {
   }
   return true;
 }
-function commit(score: Score, source = toAbc(score)) {
+function commit(score: Score, source = toAbc(score, snap)) {
   stop();
   past.push(structuredClone(state));
   if (past.length > 100) past.shift();
   future = [];
-  state = { score, abc: source };
+  snap = snapForSource(source, snap);
+  state = { score, abc: source, snap };
   selected = new Set(score.notes.filter((n) => selected.has(n.id)).map((n) => n.id));
   syncStatus();
   persist();
@@ -273,6 +279,7 @@ function history(direction: 'undo' | 'redo') {
   stop();
   to.push(structuredClone(state));
   state = next;
+  snap = next.snap;
   selected.clear();
   syncStatus();
   persist();
@@ -312,6 +319,7 @@ function renderNotes(notes = state.score.notes) {
   $('#cursor').style.width = `${(snap / PPQ) * beatWidth}px`;
 }
 function render() {
+  $<HTMLSelectElement>('#snap').value = String(snap);
   if (!invalid && !pending && abc.value !== state.abc) abc.value = state.abc;
   $<HTMLInputElement>('#bpm').value = String(state.score.bpm);
   const meter = $<HTMLSelectElement>('#meter');
@@ -766,8 +774,17 @@ $('#title').addEventListener('change', () =>
   }),
 );
 $('#snap').addEventListener('change', () => {
-  snap = Number($<HTMLSelectElement>('#snap').value);
-  render();
+  if (!editable()) {
+    $<HTMLSelectElement>('#snap').value = String(snap);
+    return;
+  }
+  const nextSnap = Number($<HTMLSelectElement>('#snap').value);
+  try {
+    commit(structuredClone(state.score), toAbc(state.score, nextSnap));
+  } catch (error) {
+    toast(message(error));
+    render();
+  }
 });
 $('#zoom').addEventListener('input', () => {
   beatWidth = Number($<HTMLInputElement>('#zoom').value);
@@ -874,7 +891,7 @@ $('#file').addEventListener('change', async () => {
     const score = isMidi ? fromMidi(await file.arrayBuffer()) : fromAbc(source);
     if (!confirmReplace()) return;
     clearTimeout(abcTimer);
-    commit(score, isMidi ? toAbc(score) : source);
+    commit(score, isMidi ? toAbc(score, snap) : source);
     toast(isMidi ? 'MIDI imported. Note timing snapped to 1/16.' : 'ABC opened');
     centerRoll();
   } catch (error) {

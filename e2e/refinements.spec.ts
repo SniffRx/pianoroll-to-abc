@@ -151,7 +151,7 @@ test('pause freezes the line, seek changes it and resume continues from there', 
   await page.locator('#ruler').focus();
   await page.keyboard.press('Home');
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('#ruler')).toHaveAttribute('aria-valuenow', '.25'.replace(/^\./, '0.'));
+  await expect(page.locator('#ruler')).toHaveAttribute('aria-valuenow', '0.5');
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.locator('#ruler')).toHaveAttribute('aria-valuenow', '0');
 });
@@ -271,4 +271,35 @@ test('How to Use shares the title row on desktop and mobile', async ({ page }) =
     await expect(page.locator('#help-panel')).toBeVisible();
     await page.getByRole('button', { name: 'How to Use', exact: true }).click();
   }
+});
+
+test('Snap updates ABC units while preserving notes and supports undo, reload and ABC input', async ({
+  page,
+}) => {
+  const original = await page
+    .locator('.note')
+    .evaluateAll((notes) => notes.map((n) => (n as HTMLElement).style.cssText));
+  await page.locator('#snap').selectOption('24');
+  await expect(page.locator('#abc')).toHaveValue(/L:1\/16\n/);
+  expect(
+    await page
+      .locator('.note')
+      .evaluateAll((notes) => notes.map((n) => (n as HTMLElement).style.cssText)),
+  ).toEqual(original);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('#snap')).toHaveValue('48');
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(page.locator('#snap')).toHaveValue('24');
+  await page.reload();
+  await expect(page.locator('#snap')).toHaveValue('24');
+  for (const [value, unit] of [
+    ['96', '1/4'],
+    ['12', '1/32'],
+    ['32', '1/12'],
+  ]) {
+    await page.locator('#snap').selectOption(value);
+    expect(await page.locator('#abc').inputValue()).toContain('L:' + unit + '\n');
+  }
+  await compactScore(page);
+  await expect(page.locator('#snap')).toHaveValue('48');
 });

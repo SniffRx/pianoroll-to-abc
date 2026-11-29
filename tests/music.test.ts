@@ -166,3 +166,24 @@ describe('trust boundaries', () => {
     expect(barTicks('6/8')).toBe(288);
   });
 });
+
+describe('ABC default note length', () => {
+  it.each([
+    [96, '1/4'],
+    [48, '1/8'],
+    [24, '1/16'],
+    [12, '1/32'],
+    [32, '1/12'],
+  ])('exports unit %s without changing the melody', (unit, fraction) => {
+    const original = score([note(60, 0, 96), note(64, 32, 64), note(67, 384, 192)], 768);
+    const text = toAbc(original, Number(unit));
+    expect(text).toContain('L:' + fraction + '\n');
+    const restored = fromAbc(text);
+    expect(events(restored)).toEqual(events(original));
+    expect(restored.end).toBe(original.end);
+  });
+});
+
+it.each([0, -1, NaN, 385])('rejects invalid ABC note unit %s', (unit) => {
+  expect(() => toAbc(score([]), unit)).toThrow();
+});

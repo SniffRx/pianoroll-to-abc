@@ -34,7 +34,7 @@ test('keyboard editing changes ABC and survives reload', async ({ page }) => {
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#selection-status')).toContainText('C♯4');
   await page.keyboard.press('Shift+ArrowRight');
-  await expect(page.locator('#selection-status')).toContainText('Length 0.5 beats');
+  await expect(page.locator('#selection-status')).toContainText('Length 1 beats');
   const source = await page.locator('#abc').inputValue();
   await page.reload();
   await expect(page.locator('#abc')).toHaveValue(source);

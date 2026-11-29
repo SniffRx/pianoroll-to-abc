@@ -9,6 +9,7 @@ Sketch a melody and copy its ABC notation. Paste ABC back in to see the notes, c
 ## What it does
 
 - Draw, select, move, resize, and delete notes on a piano roll, with adjustable zoom and snap. Use a selection rectangle, Shift-click, or Ctrl/Cmd + A to edit groups.
+- Snap sets both the grid step and ABC’s default note length (`L:`). Changing it rewrites note lengths in the new unit without changing the melody; supported `L:` values in imported ABC also update Snap.
 - Convert in both directions as you edit, including chords, overlapping voices, rests, and ties across bar lines.
 - Read key signatures, accidentals, triplets, and repeats from ABC. Repeats appear unfolded in the roll.
 - Preview individual pitches, play or pause a melody, or loop it using a built-in synthesizer. Click the grid with Select or drag the bar ruler to seek; Stop returns to the beginning.
