@@ -296,6 +296,9 @@ h1 {
   height: 31px;
   background: #f7f7fa;
   border-bottom: 1px solid #c8cad5;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
 }
 .ruler span {
   display: inline-block;
@@ -324,6 +327,7 @@ h1 {
   font-size: 0.75rem;
   text-align: left;
   color: #626572;
+  touch-action: none;
 }
 .key.black {
   background: #353844;
@@ -337,8 +341,9 @@ h1 {
   color: #353844;
 }
 .key:hover {
-  background: #f9dce8;
-  color: #8d1748;
+  background: #d64c87;
+  color: #25101b;
+  border-bottom-color: #d64c87;
 }
 .grid {
   position: relative;
@@ -398,12 +403,13 @@ h1 {
 }
 .resize {
   position: absolute;
-  right: 0;
-  top: 0;
-  width: 8px;
-  height: 100%;
+  right: -1px;
+  top: -1px;
+  width: 9px;
+  height: auto;
   cursor: ew-resize;
   border-right: 2px solid #ffffff70;
+  bottom: -1px;
 }
 .cursor {
   position: absolute;
@@ -483,6 +489,13 @@ h1 {
   font-family: 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
   font-size: 0.875rem;
   tab-size: 2;
+  --line-top: 20px;
+  --line-height: 25.9px;
+  background-image: linear-gradient(#fce2ed, #fce2ed);
+  background-position: 0 var(--line-top);
+  background-size: 100% var(--line-height);
+  background-repeat: no-repeat;
+  caret-color: #9b204e;
 }
 #abc:focus {
   outline: 2px solid #b1b8e5;
@@ -509,12 +522,12 @@ h1 {
   font-size: 0.75rem;
   color: #676b77;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 10px;
 }
 .file-bar {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
   gap: 16px;
   padding: 18px 0;
@@ -707,4 +720,100 @@ footer {
   * {
     scroll-behavior: auto !important;
   }
+}
+/* Keep the drag affordance even while pointer capture targets the grid. */
+body[data-gesture='move'],
+body[data-gesture='move'] * {
+  cursor: grabbing !important;
+}
+body[data-gesture='resize'],
+body[data-gesture='resize'] * {
+  cursor: ew-resize !important;
+}
+body[data-gesture='erase'],
+body[data-gesture='erase'] * {
+  cursor: crosshair !important;
+}
+body[data-gesture='draw'],
+body[data-gesture='draw'] * {
+  cursor: crosshair !important;
+}
+body[data-gesture='marquee'],
+body[data-gesture='marquee'] * {
+  cursor: crosshair !important;
+}
+
+.marquee {
+  position: absolute;
+  border: 1px solid #aa255b;
+  background: #cf2d7026;
+  pointer-events: none;
+  z-index: 4;
+}
+.deletion-outline {
+  position: absolute;
+  border: 2px solid #b52360;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 5;
+  animation: delete-note 500ms ease-out forwards;
+}
+@keyframes delete-note {
+  from {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.18, 1.6);
+  }
+}
+
+.key.pressed,
+.key:active {
+  background: #98234f;
+  border-bottom-color: #98234f;
+  color: white;
+}
+
+.score-heading {
+  margin: -8px 0 18px;
+}
+.score-heading .title-label {
+  width: max-content;
+  max-width: 100%;
+}
+.score-heading input {
+  width: 280px;
+  max-width: 100%;
+}
+
+#abc::selection {
+  background: #eaa9c5;
+  color: #24252b;
+}
+@media (prefers-reduced-motion: reduce) {
+  .deletion-outline {
+    animation-duration: 1ms;
+  }
+}
+@media (max-width: 520px) {
+  .score-heading .title-label {
+    width: 100%;
+  }
+  .score-heading input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.abc-measure {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  box-sizing: border-box;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }

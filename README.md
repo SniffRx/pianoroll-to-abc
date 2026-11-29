@@ -8,10 +8,10 @@ Sketch a melody and copy its ABC notation. Paste ABC back in to see the notes, c
 
 ## What it does
 
-- Draw, move, resize, and delete notes on a piano roll, with adjustable zoom and snap.
+- Draw, select, move, resize, and delete notes on a piano roll, with adjustable zoom and snap. Use a selection rectangle, Shift-click, or Ctrl/Cmd + A to edit groups.
 - Convert in both directions as you edit, including chords, overlapping voices, rests, and ties across bar lines.
 - Read key signatures, accidentals, triplets, and repeats from ABC. Repeats appear unfolded in the roll.
-- Preview individual pitches, play a melody, or loop it using a built-in synthesizer.
+- Preview individual pitches, play or pause a melody, or loop it using a built-in synthesizer. Click the grid with Select or drag the bar ruler to seek; Stop returns to the beginning.
 - Open ABC or MIDI files; copy or download ABC, and export MIDI.
 - Undo and redo changes. Restore the last valid melody from this browser's local storage.
 - Work with a mouse, touch, or keyboard. On narrow screens the ABC editor moves below the roll.
@@ -38,11 +38,11 @@ Focus the piano roll with Tab or by clicking the grid.
 | Shift + Left / Right | Shorten / lengthen the selected note       |
 | Delete / Backspace   | Delete the selected note                   |
 | Escape               | Clear selection                            |
-| Space                | Play / stop                                |
+| Space                | Play / pause                               |
 | Ctrl/Cmd + Z         | Undo                                       |
 | Ctrl/Cmd + Shift + Z | Redo                                       |
 
-Text fields retain their normal editing shortcuts. A note can also be removed with right-click, double-click, or **Delete note**.
+Text fields retain their normal editing shortcuts. Use Select to drag a rectangle around notes, or Shift-click to add or remove individual notes. Ctrl/Cmd + A selects all notes while the roll is focused. Dragging or resizing a selected note changes the group. With Pencil, hold the right mouse button and sweep across notes to erase them in one undoable action. Double-click and **Delete Notes** also remove notes.
 
 ## Music model and limits
 

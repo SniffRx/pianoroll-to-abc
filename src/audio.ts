@@ -6,6 +6,11 @@ export class Player {
   private timer?: ReturnType<typeof setInterval>;
   private frame?: number;
   private generation = 0;
+  private origin = 0;
+  private secondsPerTick = 1;
+  private end = 0;
+  private running = false;
+  private minTick = 0;
 
   private sound(context: AudioContext, note: Note, at: number, seconds: number) {
     const osc = context.createOscillator();
@@ -37,38 +42,50 @@ export class Player {
     );
   }
 
-  async play(score: Score, loop: () => boolean, onTick: (tick: number | null) => void) {
+  async play(
+    score: Score,
+    loop: () => boolean,
+    onTick: (tick: number | null) => void,
+    startTick = 0,
+  ) {
     this.stop();
     const generation = this.generation;
+    this.end = Math.max(score.end, PPQ);
+    this.minTick = Math.max(0, Math.min(startTick, this.end));
     this.context ??= new AudioContext();
     await this.context.resume();
     if (generation !== this.generation) return;
     const context = this.context;
-    const secondsPerTick = 60 / score.bpm / PPQ;
-    const duration = Math.max(score.end, PPQ) * secondsPerTick;
+    this.secondsPerTick = 60 / score.bpm / PPQ;
+    const start = this.minTick;
+    const duration = this.end * this.secondsPerTick;
     const notes = [...score.notes].sort((a, b) => a.start - b.start);
-    let origin = context.currentTime + 0.05;
+    this.origin = context.currentTime + 0.05 - start * this.secondsPerTick;
+    this.running = true;
     let index = 0;
+    let scheduledFrom = start;
     const schedule = () => {
       while (
         index < notes.length &&
-        origin + notes[index].start * secondsPerTick < context.currentTime + 0.15
+        this.origin + notes[index].start * this.secondsPerTick < context.currentTime + 0.15
       ) {
-        const n = notes[index++];
-        this.sound(
-          context,
-          n,
-          Math.max(context.currentTime, origin + n.start * secondsPerTick),
-          n.duration * secondsPerTick,
+        const note = notes[index++];
+        if (note.start + note.duration <= scheduledFrom) continue;
+        const at = Math.max(
+          context.currentTime,
+          this.origin + Math.max(scheduledFrom, note.start) * this.secondsPerTick,
         );
+        const remaining = this.origin + (note.start + note.duration) * this.secondsPerTick - at;
+        if (remaining > 0) this.sound(context, note, at, remaining);
       }
     };
     const draw = () => {
-      const elapsed = context.currentTime - origin;
-      if (elapsed >= duration) {
+      if (context.currentTime - this.origin >= duration) {
         if (loop()) {
-          origin += duration;
+          this.origin += duration;
           index = 0;
+          scheduledFrom = 0;
+          this.minTick = 0;
           schedule();
         } else {
           this.stop();
@@ -76,7 +93,7 @@ export class Player {
           return;
         }
       }
-      onTick(Math.max(0, (context.currentTime - origin) / secondsPerTick));
+      onTick(this.position());
       this.frame = requestAnimationFrame(draw);
     };
     schedule();
@@ -84,8 +101,25 @@ export class Player {
     this.frame = requestAnimationFrame(draw);
   }
 
+  position() {
+    return this.running && this.context
+      ? Math.max(
+          this.minTick,
+          Math.min(this.end, (this.context.currentTime - this.origin) / this.secondsPerTick),
+        )
+      : this.minTick;
+  }
+
+  pause() {
+    const tick = this.position();
+    this.stop();
+    return tick;
+  }
+
   stop() {
     this.generation++;
+    this.running = false;
+    this.minTick = 0;
     clearInterval(this.timer);
     if (this.frame !== undefined) cancelAnimationFrame(this.frame);
     for (const voice of this.voices) {

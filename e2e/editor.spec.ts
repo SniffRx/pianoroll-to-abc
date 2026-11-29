@@ -19,7 +19,7 @@ test('paste ABC, preserve drafts on error, restore and undo', async ({ page }) =
   await page.getByLabel('Snap', { exact: true }).selectOption('48');
   await page.getByRole('slider', { name: 'Horizontal zoom' }).fill('64');
   await expect(abc).toHaveValue('not music');
-  await page.getByRole('button', { name: 'Restore last valid ABC' }).click();
+  await page.getByRole('button', { name: 'Restore Last Valid ABC' }).click();
   await expect(abc).toHaveValue(source);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('.note')).toHaveCount(16);
@@ -77,10 +77,11 @@ test('draw, move, resize, undo and delete a note with the pointer', async ({ pag
 
 test('plays and stops, downloads ABC and MIDI', async ({ page }) => {
   await page.getByRole('button', { name: 'Play (Space)', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Stop (Space)', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pause (Space)', exact: true })).toBeVisible();
   await expect(page.locator('#playhead')).toBeVisible();
-  await page.getByRole('button', { name: 'Stop (Space)', exact: true }).click();
-  await expect(page.locator('#playhead')).toBeHidden();
+  await page.getByRole('button', { name: 'Pause (Space)', exact: true }).click();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(page.locator('#ruler')).toHaveAttribute('aria-valuenow', '0');
   for (const [button, extension] of [
     ['Download .abc', '.abc'],
     ['Export MIDI', '.mid'],
@@ -115,7 +116,7 @@ test('imports its MIDI export and copies ABC', async ({ page, context }, testInf
   const path = testInfo.outputPath('melody.mid');
   await (await exported).saveAs(path);
   page.on('dialog', (dialog) => dialog.accept());
-  await page.getByRole('button', { name: 'New melody', exact: true }).click();
+  await page.getByRole('button', { name: 'New Melody', exact: true }).click();
   await expect(page.locator('.note')).toHaveCount(0);
   await page.locator('#file').setInputFiles(path);
   await expect(page.locator('.note')).toHaveCount(16);
