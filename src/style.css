@@ -161,7 +161,7 @@ h1 {
   color: #6a6d77;
   font-size: 0.9375rem;
 }
-.title-row > button {
+.score-heading > button {
   background: transparent;
 }
 .help-panel {
@@ -665,7 +665,7 @@ footer {
     font-size: 0.875rem;
     line-height: 1.5;
   }
-  .title-row > button {
+  .score-heading > button {
     font-size: 0.75rem;
     padding: 6px 8px;
   }
@@ -778,10 +778,16 @@ body[data-gesture='marquee'] * {
 
 .score-heading {
   margin: -8px 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 .score-heading .title-label {
-  width: max-content;
+  width: auto;
   max-width: 100%;
+  flex: 1;
+  min-width: 0;
 }
 .score-heading input {
   width: 280px;
@@ -816,4 +822,23 @@ body[data-gesture='marquee'] * {
   pointer-events: none;
   white-space: pre-wrap;
   overflow-wrap: break-word;
+}
+
+.note.resize-hover {
+  cursor: ew-resize;
+}
+
+.score-heading > button {
+  flex-shrink: 0;
+}
+@media (max-width: 520px) {
+  .score-heading {
+    gap: 12px;
+  }
+  .score-heading .title-label {
+    width: auto;
+  }
+  .score-heading input {
+    min-width: 0;
+  }
 }

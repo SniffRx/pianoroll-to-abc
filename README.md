@@ -21,7 +21,7 @@ Your notes are processed locally. The application makes no API calls, loads no e
 ## Quick start
 
 1. [Open the editor](https://sniffrx.github.io/pianoroll-to-abc/). A short original example is loaded on the first visit.
-2. With the pencil selected, drag in an empty cell to create a note. Drag a note to move it, or its right edge to change its length.
+2. With the pencil selected, drag in an empty cell to create a note. The next click reuses the last drawn length, which is remembered on this device. Drag a note to move it, or its right edge to change its length.
 3. Press Play, then Copy ABC. You can send that text to a collaborator, an ABC tool, or a language model.
 4. Paste a different tune into the ABC panel to bring it into the roll. Invalid input leaves the last valid melody intact; use **Restore last valid ABC** to discard the invalid draft.
 

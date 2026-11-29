@@ -94,6 +94,37 @@ test('pencil right-drag erases crossed notes as one undoable action', async ({ p
   await expect(notes).toHaveCount(3);
 });
 
+test('erasing stays committed after capture loss, release and reload', async ({ page }) => {
+  await compactScore(page);
+  const first = await page.locator('.note').first().boundingBox();
+  if (!first) throw new Error('Missing note');
+  await page.mouse.move(first.x + 5, first.y + 10);
+  await page.mouse.down({ button: 'right' });
+  await expect(page.locator('.note')).toHaveCount(2);
+  await page.locator('#grid').evaluate((el) => {
+    const pointer = 1;
+    if (el.hasPointerCapture(pointer)) el.releasePointerCapture(pointer);
+  });
+  await page.mouse.up({ button: 'right' });
+  await expect(page.locator('.note')).toHaveCount(2);
+  await page.reload();
+  await expect(page.locator('.note')).toHaveCount(2);
+});
+
+test('resize cursor includes the outer border before pressing the mouse', async ({ page }) => {
+  await compactScore(page);
+  const note = page.locator('.note').first(),
+    box = await note.boundingBox();
+  if (!box) throw new Error('Missing note');
+  await page.mouse.move(box.x + box.width - 0.5, box.y + 10);
+  expect(
+    await page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)!).cursor, {
+      x: box.x + box.width - 0.5,
+      y: box.y + 10,
+    }),
+  ).toBe('ew-resize');
+});
+
 test('pause freezes the line, seek changes it and resume continues from there', async ({
   page,
 }) => {
@@ -175,4 +206,69 @@ test('title and actions placement, title case, no hints, and caret-line highligh
   expect(
     await abc.evaluate((el) => parseFloat(getComputedStyle(el).backgroundSize.split(' ')[1])),
   ).toBeGreaterThan(26);
+});
+
+for (const count of [1, 3, 64]) {
+  test(`erases ${count} notes permanently even if a stroke is interrupted`, async ({ page }) => {
+    await page
+      .locator('#abc')
+      .fill('X:1\nT:Erase\nM:4/4\nL:1/8\nQ:1/4=120\nK:C\n' + 'c/4 '.repeat(count) + '|]');
+    await expect(page.locator('#sync-state')).toHaveText('In sync');
+    await expect(page.locator('.note')).toHaveCount(count);
+    const first = await page.locator('.note').first().boundingBox(),
+      last = await page.locator('.note').last().boundingBox();
+    if (!first || !last) throw new Error('Missing notes');
+    await page.mouse.move(first.x + 2, first.y + 10);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(last.x + 2, last.y + 10);
+    await expect(page.locator('.note')).toHaveCount(0);
+    if (count === 1) await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    if (count === 3) await page.locator('#grid').dispatchEvent('pointercancel', { pointerId: 1 });
+    await page.mouse.up({ button: 'right' });
+    await expect(page.locator('.note')).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('.note')).toHaveCount(0);
+  });
+}
+
+test('remembers the last drawn length for clicks, small pointer jitter, and reload', async ({
+  page,
+}) => {
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'New Melody', exact: true }).click();
+  const rect = await page.locator('#grid').boundingBox();
+  if (!rect) throw new Error('Missing grid');
+  const x = rect.x + 8,
+    y = rect.y + (84 - 76) * 24 + 10;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 84, y);
+  await page.mouse.up();
+  const firstWidth = (await page.locator('.note').first().boundingBox())!.width;
+  expect(firstWidth).toBeGreaterThan(50);
+  await page.mouse.move(x + 160, y + 48);
+  await page.mouse.down();
+  await page.mouse.move(x + 161, y + 49);
+  await page.mouse.up();
+  await expect(page.locator('.note')).toHaveCount(2);
+  expect((await page.locator('.note').last().boundingBox())!.width).toBe(firstWidth);
+  await page.reload();
+  await page.getByRole('application').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.note')).toHaveCount(3);
+  expect((await page.locator('.note').last().boundingBox())!.width).toBe(firstWidth);
+});
+
+test('How to Use shares the title row on desktop and mobile', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const title = await page.locator('#title').boundingBox(),
+      help = await page.locator('#help').boundingBox();
+    if (!title || !help) throw new Error('Missing title controls');
+    expect(Math.abs(title.y + title.height / 2 - help.y - help.height / 2)).toBeLessThanOrEqual(1);
+    expect(help.x).toBeGreaterThan(title.x + title.width);
+    await page.getByRole('button', { name: 'How to Use', exact: true }).click();
+    await expect(page.locator('#help-panel')).toBeVisible();
+    await page.getByRole('button', { name: 'How to Use', exact: true }).click();
+  }
 });

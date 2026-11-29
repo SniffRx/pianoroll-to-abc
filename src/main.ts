@@ -40,14 +40,14 @@ $('#app').innerHTML = `
     <div class="header-right"><span class="local-label">Music stays in your browser</span><a href="https://github.com/SniffRx/pianoroll-to-abc" target="_blank" rel="noreferrer">GitHub</a></div>
   </header>
   <main>
-    <div class="title-row"><div><h1>Write a melody. Copy the ABC.</h1><p>Paste ABC to edit and play it in the piano roll.</p></div><button id="help" aria-expanded="false" aria-controls="help-panel">How to Use</button></div>
+    <div class="title-row"><div><h1>Write a melody. Copy the ABC.</h1><p>Paste ABC to edit and play it in the piano roll.</p></div></div>
+    <div class="score-heading"><label class="title-label">Title <input id="title" maxlength="160" /></label><button id="help" aria-expanded="false" aria-controls="help-panel">How to Use</button></div>
     <aside id="help-panel" class="help-panel" hidden>
       <p><strong>Select:</strong> drag a rectangle around notes, or Shift-click to add or remove notes. Drag any selected note to move the group. Click an empty cell or drag the bar ruler to place the playback cursor. Pause keeps its position; Stop returns it to the beginning.</p>
-      <p><strong>Pencil:</strong> drag on an empty cell to draw. Drag a note to move it; drag its right edge to resize. Double-click a note to delete it. With Pencil selected, hold the right mouse button and sweep across notes to erase them. Touch: select notes, then use Delete Notes.</p>
+      <p><strong>Pencil:</strong> drag on an empty cell to draw. The last drawn length is remembered for the next click. Drag a note to move it; drag its right edge to resize. Double-click a note to delete it. With Pencil selected, hold the right mouse button and sweep across notes to erase them. Touch: select notes, then use Delete Notes.</p>
       <p><strong>Keyboard:</strong> focus the roll. Arrow keys move the cursor or selected note; Shift + left/right changes note length. Enter adds a note. Delete removes it. Space plays or pauses. Ctrl/Cmd + A selects all notes. Ctrl/Cmd + Z undoes; Ctrl/Cmd + Shift + Z redoes. Escape clears selection.</p>
       <p><strong>ABC:</strong> changes apply after a short pause. Invalid text keeps your last playable melody. Editing the roll rewrites notation in C with explicit accidentals; pitches are preserved. Repeats unfold. MIDI imports snap to 1/16. Constant tempo and meter; up to 4,096 notes.</p>
     </aside>
-    <div class="score-heading"><label class="title-label">Title <input id="title" maxlength="160" /></label></div>
     <section class="workspace" aria-label="Music editor">
       <section class="roll-panel" aria-labelledby="roll-heading">
         <div class="panel-heading"><h2 id="roll-heading">Piano Roll</h2><span id="note-count"></span></div>
@@ -111,6 +111,15 @@ const player = new Player();
 const abc = $<HTMLTextAreaElement>('#abc');
 const grid = $('#grid');
 const rowHeight = 24;
+const LENGTH_KEY = 'pianoroll-to-abc:note-length:v1';
+let drawLength = snap;
+try {
+  const savedLength = Number(localStorage.getItem(LENGTH_KEY));
+  if (Number.isInteger(savedLength) && savedLength > 0 && savedLength <= MAX_TICKS)
+    drawLength = savedLength;
+} catch {
+  /* Local storage is optional. */
+}
 
 function toast(text: string) {
   $('#toast').textContent = text;
@@ -443,6 +452,19 @@ function edgeAt(target: HTMLElement, x: number) {
     x >= target.getBoundingClientRect().right - Math.min(9, target.getBoundingClientRect().width)
   );
 }
+let hoveredNote: HTMLElement | null = null;
+function updateNoteHover(event: PointerEvent) {
+  if (drag) return;
+  hoveredNote?.classList.remove('resize-hover');
+  hoveredNote =
+    document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.note') ?? null;
+  hoveredNote?.classList.toggle('resize-hover', edgeAt(hoveredNote, event.clientX));
+}
+grid.addEventListener('pointerover', updateNoteHover);
+grid.addEventListener('pointerleave', () => {
+  hoveredNote?.classList.remove('resize-hover');
+  hoveredNote = null;
+});
 function endGesture() {
   if (!drag) return;
   const pointer = drag.pointer;
@@ -483,7 +505,12 @@ grid.addEventListener('pointerdown', (event) => {
       toast('The score has reached 4,096 notes.');
       return;
     }
-    const note = { id: crypto.randomUUID(), ...pos, duration: snap, velocity: 0.75 };
+    const note = {
+      id: crypto.randomUUID(),
+      ...pos,
+      duration: Math.min(drawLength, MAX_TICKS - pos.start),
+      velocity: 0.75,
+    };
     draft.notes.push(note);
     selected = new Set([note.id]);
     mode = 'draw';
@@ -509,7 +536,16 @@ grid.addEventListener('pointerdown', (event) => {
   event.preventDefault();
 });
 grid.addEventListener('pointermove', (event) => {
-  if (!drag || event.pointerId !== drag.pointer) return;
+  if (!drag) {
+    updateNoteHover(event);
+    return;
+  }
+  if (event.pointerId !== drag.pointer) return;
+  if (drag.mode === 'erase' && !(event.buttons & 2)) {
+    finishGesture();
+    updateNoteHover(event);
+    return;
+  }
   const pos = position(event),
     p = point(event);
   if (drag.mode === 'erase') {
@@ -553,18 +589,18 @@ grid.addEventListener('pointermove', (event) => {
         note.start = original.start + delta.start;
         note.pitch = original.pitch + delta.pitch;
       } else if (drag.mode === 'resize') note.duration = original.duration + lengthDelta;
-      else
+      else if (dx || drag.moved)
         note.duration = Math.max(
           snap,
           Math.min(MAX_TICKS - note.start, pos.start - note.start + snap),
         );
     }
-    if (dx || dy) drag.moved = true;
+    if (dx || (drag.mode !== 'draw' && dy)) drag.moved = true;
   }
   renderNotes(drag.draft.notes);
 });
-grid.addEventListener('pointerup', (event) => {
-  if (!drag || event.pointerId !== drag.pointer) return;
+function finishGesture() {
+  if (!drag) return;
   const finished = drag;
   endGesture();
   if (finished.mode !== 'marquee' && (finished.mode === 'draw' || finished.moved)) {
@@ -574,14 +610,38 @@ grid.addEventListener('pointerup', (event) => {
     );
     try {
       commit(finished.draft);
+      if (finished.mode === 'draw' && finished.moved) {
+        const note = finished.draft.notes.find((n) => n.id === finished.originals[0]?.id);
+        if (note) {
+          drawLength = note.duration;
+          try {
+            localStorage.setItem(LENGTH_KEY, String(drawLength));
+          } catch {
+            /* The melody save reports unavailable storage. */
+          }
+        }
+      }
     } catch (error) {
       toast(message(error));
       render();
     }
   } else renderNotes();
+}
+grid.addEventListener('pointerup', (event) => {
+  if (!drag || event.pointerId !== drag.pointer) return;
+  finishGesture();
+  updateNoteHover(event);
+});
+window.addEventListener('pointerup', (event) => {
+  if (drag?.mode === 'erase' && drag.pointer === event.pointerId) finishGesture();
 });
 function cancelGesture() {
   if (!drag) return;
+  // Erasing is destructive feedback already shown to the user; capture loss ends the stroke.
+  if (drag.mode === 'erase') {
+    finishGesture();
+    return;
+  }
   selected = drag.previousSelection;
   endGesture();
   renderNotes();
@@ -886,7 +946,7 @@ document.addEventListener('keydown', (event) => {
       const note = {
         id: crypto.randomUUID(),
         ...cursor,
-        duration: Math.min(snap, MAX_TICKS - cursor.start),
+        duration: Math.min(drawLength, MAX_TICKS - cursor.start),
         velocity: 0.75,
       };
       score.notes.push(note);
