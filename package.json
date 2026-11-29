@@ -1,0 +1,39 @@
+{
+  "name": "pianoroll-to-abc",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check": "npm run format:check && npm test && npm run build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@tonejs/midi": "2.0.28",
+    "abcjs": "6.7.3",
+    "midi-file": "1.2.4"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "24.19.4",
+    "prettier": "3.10.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "description": "A browser piano roll with live, bidirectional ABC notation and MIDI interchange.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SniffRx/pianoroll-to-abc.git"
+  },
+  "homepage": "https://sniffrx.github.io/pianoroll-to-abc/"
+}

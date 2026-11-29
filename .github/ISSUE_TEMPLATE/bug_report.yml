@@ -1,0 +1,24 @@
+name: Bug report
+description: Something in the editor or conversion behaves incorrectly
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal ABC snippet or a small MIDI file you have permission to share.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+      description: For music problems, describe the pitches or timing that changed.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      placeholder: Firefox on Windows 11
+    validations:
+      required: true
